@@ -1,6 +1,6 @@
 # Palavra Secreta
 
-Jogo multiplayer de adivinhar a palavra secreta, feito para celular. As letras vão aparecendo com o tempo; quem acerta primeiro ganha mais pontos. Ranking da sessão por sala, pódio a cada 10 rodadas, confete, fogos, sons e música gerados no navegador.
+Jogo multiplayer de adivinhar a palavra secreta, feito para celular. As letras vão aparecendo com o tempo; quem acerta primeiro ganha mais pontos. Uma única partida para todo mundo, com ranking da sessão, pódio a cada 10 rodadas, confete, fogos, sons e música gerados no navegador.
 
 - `docs/` → a página (publicar no **GitHub Pages**: Settings → Pages → Branch `main`, pasta `/docs`).
 - `server/` → o servidor do jogo (Node.js), roda no mini PC como serviço `palavra-secreta`.

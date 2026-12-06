@@ -360,7 +360,6 @@ button { cursor: pointer; }
   .lateral { min-height: 300px; }
 }
 @media (max-width: 560px) {
-  .info-sala .pill:first-child { display: none; }
   .chip-categoria { padding: 6px 12px 6px 6px; gap: 9px; border-radius: 15px; }
   .cat-emoji { width: 38px; height: 38px; font-size: 21px; border-radius: 11px; }
   .chip-categoria b { font-size: 16px; }

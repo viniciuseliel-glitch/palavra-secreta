@@ -9,8 +9,6 @@ const salas = new Map();
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 log(`${banco.palavras.length} palavras em ${Object.keys(banco.categorias).length} categorias`);
 
-const nomeSala = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '').slice(0, 20) || 'geral';
-
 function pegarSala(nome) {
   let s = salas.get(nome);
   if (!s) {
@@ -33,7 +31,7 @@ new ServidorPeer(PEER_ID, {
       if (msg.t === 'ping') return cliente.enviar({ t: 'pong', c: msg.c });
       if (msg.t === 'entrar') {
         if (sala) return;
-        sala = pegarSala(nomeSala(msg.sala));
+        sala = pegarSala('geral'); // uma única partida para todo mundo
         if (!sala) { cliente.enviar({ t: 'erro', texto: 'Servidor lotado, tente mais tarde.' }); return cliente.fechar(); }
         sala.entrar(cliente, msg);
         log(`+ ${cliente.jogador.nome} em "${sala.nome}" (${sala.online().length} online)`);

@@ -14,7 +14,7 @@
 
   // ---------------- estado ----------------
   const E = {
-    eu: null, sala: 'geral', nome: '', avatar: ler('ps_avatar') || AVATARES[(Math.random() * AVATARES.length) | 0],
+    eu: null, nome: '', avatar: ler('ps_avatar') || AVATARES[(Math.random() * AVATARES.length) | 0],
     jogadores: [], mapa: new Map(), rodada: null, fimLocal: 0, duracao: 80000, acertei: false,
     ultimoSeg: -1, conectado: false, emJogo: false, rodadasPorPartida: 10, abaAtiva: 'ranking', naoLidas: 0,
   };
@@ -97,7 +97,7 @@
       clearTimeout(timeoutCon);
       abrindo = false;
       E.conectado = true;
-      enviar({ t: 'entrar', nome: E.nome, avatar: E.avatar, token, sala: E.sala });
+      enviar({ t: 'entrar', nome: E.nome, avatar: E.avatar, token });
       clearInterval(pingT);
       E.ultimoPong = Date.now();
       pingT = setInterval(() => {
@@ -165,17 +165,15 @@
   }
 
   function bemvindo(m) {
-    E.eu = m.voce; E.sala = m.sala; E.rodadasPorPartida = m.config.rodadasPorPartida; E.duracao = m.config.rodadaMs;
+    E.eu = m.voce; E.rodadasPorPartida = m.config.rodadasPorPartida; E.duracao = m.config.rodadaMs;
     $('#ov-recon').classList.remove('on');
     const primeira = !E.emJogo;
     E.emJogo = true; E.querEntrar = false;
-    $('#lbl-sala').textContent = m.sala;
-    history.replaceState(null, '', '?sala=' + encodeURIComponent(m.sala) + (params.get('srv') ? '&srv=' + encodeURIComponent(SERVIDOR) : '') + (params.get('perfil') ? '&perfil=' + encodeURIComponent(params.get('perfil')) : ''));
     if (primeira) {
       $('#tela-entrada').classList.remove('ativa');
       $('#tela-jogo').classList.add('ativa');
       Som.tocar('entrar');
-      addFeed('sistema', null, `Você entrou na sala “${m.sala}”. Boa sorte! 🍀`);
+      addFeed('sistema', null, 'Você entrou no jogo. Boa sorte! 🍀');
     } else toast('✅ Reconectado!');
     atualizarJogadores(m.jogadores);
     const st = m.estado;
@@ -552,14 +550,12 @@
   // ---------------- controles ----------------
   function ligarControles() {
     $('#in-nome').value = ler('ps_nome') || '';
-    $('#in-sala').value = params.get('sala') || '';
     $('#form-entrar').addEventListener('submit', (ev) => {
       ev.preventDefault();
       Som.iniciar();
       E.nome = $('#in-nome').value.trim().slice(0, 16);
       if (!E.nome) { $('#in-nome').focus(); return; }
       guardar('ps_nome', E.nome);
-      E.sala = $('#in-sala').value.trim() || 'geral';
       E.querEntrar = true;
       $('#btn-entrar').disabled = true;
       Som.tocar('clique');
@@ -603,10 +599,10 @@
     document.addEventListener('fullscreenchange', () => { bt.textContent = document.fullscreenElement ? '🗗' : '⛶'; setTimeout(() => E.rodada && tamanhoTiles($('#palavra').children.length), 200); });
 
     $('#btn-convidar').onclick = async () => {
-      const url = location.origin + location.pathname + '?sala=' + encodeURIComponent(E.sala) + (params.get('srv') ? '&srv=' + encodeURIComponent(SERVIDOR) : '');
+      const url = location.origin + location.pathname + (params.get('srv') ? '?srv=' + encodeURIComponent(SERVIDOR) : '');
       if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'Palavra Secreta', text: 'Bora jogar Palavra Secreta comigo!', url }); return; } catch {} }
-      try { await navigator.clipboard.writeText(url); toast('🔗 Link da sala copiado! Mande para os amigos.'); }
-      catch { prompt('Copie o link da sala:', url); }
+      try { await navigator.clipboard.writeText(url); toast('🔗 Link do jogo copiado! Mande para os amigos.'); }
+      catch { prompt('Copie o link do jogo:', url); }
     };
 
     document.querySelectorAll('.aba').forEach((b) => b.onclick = () => {
