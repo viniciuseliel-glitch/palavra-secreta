@@ -10,6 +10,8 @@ O servidor no mini PC entra no PeerJS público (0.peerjs.com) com o ID fixo `pal
 A página conecta nesse ID por WebRTC. Não precisa abrir porta no roteador nem HTTPS no mini PC.
 As palavras ficam só no servidor (ninguém consegue “colar” olhando o código da página).
 
+Ao mudar CSS/JS, aumente o `?v=N` no `docs/index.html` (evita cache misturando versões).
+
 ## Banco de palavras
 Edite `server/palavras.txt` (`# Categoria|emoji` e palavras separadas por vírgula), rode `npm run palavras`
 e copie `palavras.json` para o mini PC.
