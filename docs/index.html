@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="fundo" aria-hidden="true">
@@ -46,7 +46,7 @@
     <ul class="como-jogar">
       <li><b>💡</b><span>Letras vão aparecendo até alguém acertar</span></li>
       <li><b>⚡</b><span>Quando alguém acerta, os outros têm 15s</span></li>
-      <li><b>🔥</b><span>Acertos seguidos dão bônus de sequência</span></li>
+      <li><b>🏆</b><span>A cada 10 rodadas: pódio e pontos zerados</span></li>
     </ul>
   </div>
 </section>
@@ -54,7 +54,7 @@
 <!-- JOGO -->
 <section id="tela-jogo" class="tela">
   <header class="topo">
-    <div class="marca"><span class="marca-q">?</span><span class="marca-txt">Palavra Secreta</span></div>
+    <div class="marca"><button type="button" class="marca-q" id="btn-sair" title="Trocar nome ou bichinho" aria-label="Trocar nome ou bichinho">?</button><span class="marca-txt">Palavra Secreta</span></div>
     <div class="info-sala">
       <span class="pill"><i>🎯</i><span class="so-desk">Rodada&nbsp;</span><span id="lbl-rodada">1/10</span></span>
       <span class="pill online"><i class="ponto-on"></i><span id="lbl-online">1</span><span class="so-desk">&nbsp;online</span></span>
@@ -97,7 +97,7 @@
         <button class="aba" data-aba="feed" role="tab">💬 Chutes <i class="badge" id="badge-feed"></i></button>
       </div>
       <div class="painel painel-ranking ativo" data-painel="ranking">
-        <h2>🏆 Ranking da sessão</h2>
+        <h2>🏆 Ranking da partida</h2>
         <ol id="ranking" class="ranking"></ol>
       </div>
       <div class="painel painel-feed" data-painel="feed">
@@ -131,19 +131,19 @@
   <div class="cartao-podio">
     <h2 id="podio-titulo">🏆 Fim da partida!</h2>
     <div class="podio-base" id="podio-base"></div>
-    <p class="podio-nota">O ranking da sessão continua. Nova partida já vai começar!</p>
+    <p class="podio-nota">Os pontos zeram agora. Nova partida já vai começar!</p>
     <span class="barra"><i id="podio-barra"></i></span>
   </div>
 </div>
 
-<div id="ov-recon" class="overlay recon"><div class="cartao-recon"><div class="giro"></div><p id="recon-txt">Reconectando ao servidor…</p></div></div>
+<div id="ov-recon" class="overlay recon"><div class="cartao-recon"><div class="giro"></div><p id="recon-txt">Reconectando ao servidor…</p><button type="button" class="btn-principal" id="btn-voltar"><span>Voltar a jogar</span><b>▶</b></button></div></div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="config.js?v=4"></script>
-<script src="audio.js?v=4"></script>
-<script src="fx.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=6"></script>
+<script src="audio.js?v=6"></script>
+<script src="fx.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

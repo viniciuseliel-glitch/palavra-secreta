@@ -8,7 +8,8 @@
 
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const ler = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  const CHAVE_TOKEN = 'ps_token' + (params.get('perfil') || ''); // ?perfil=2 permite 2 jogadores no mesmo navegador
+  const CHAVE_TOKEN = 'ps_token' + (params.get('perfil') || '');
+  const CHAVE_AUTO = 'ps_auto' + (params.get('perfil') || ''); // ?perfil=2 permite 2 jogadores no mesmo navegador
   let token = ler(CHAVE_TOKEN);
   if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); guardar(CHAVE_TOKEN, token); }
 
@@ -155,13 +156,23 @@
       case 'aviso': return toast(m.texto);
       case 'sistema':
         addFeed('sistema', null, m.texto);
-        if (m.tipo === 'entrou') Som.tocar('pop'); else Som.tocar('sair');
+        if (m.tipo === 'partida') { toast('🆕 Nova partida! Pontos zerados', 'bom'); Som.tocar('rodada'); }
+        else if (m.tipo === 'entrou') Som.tocar('pop'); else Som.tocar('sair');
         return;
       case 'reacao': return reacaoVoa(m.id, m.e);
       case 'fim': return fimRodada(m);
       case 'podio': return podio(m);
       case 'expulso': E.saindo = true; $('#recon-txt').textContent = m.motivo; $('#ov-recon').classList.add('on'); return;
       case 'erro': return falhou(m.texto, true);
+      case 'avisoInativo':
+        toast(`💤 Você está parado! Chute algo em ${Math.round(m.resta / 1000)}s ou será desconectado`, 'quase');
+        Som.tocar('quase');
+        return;
+      case 'inativo':
+        E.saindo = true;
+        $('#recon-txt').textContent = '💤 Você foi desconectado por ficar parado.';
+        $('#ov-recon').classList.add('on', 'parado');
+        return;
     }
   }
 
@@ -170,6 +181,8 @@
     $('#ov-recon').classList.remove('on');
     const primeira = !E.emJogo;
     E.emJogo = true; E.querEntrar = false;
+    guardar(CHAVE_AUTO, '1'); // da próxima vez que abrir a página, volta sozinho
+    guardar('ps_avatar', E.avatar);
     if (primeira) {
       $('#tela-entrada').classList.remove('ativa');
       $('#tela-jogo').classList.add('ativa');
@@ -598,6 +611,7 @@
       E.nome = $('#in-nome').value.trim().slice(0, 16);
       if (!E.nome) { $('#in-nome').focus(); return; }
       guardar('ps_nome', E.nome);
+      guardar('ps_avatar', E.avatar);
       E.querEntrar = true;
       Voz.destravar();
       $('#btn-entrar').disabled = true;
@@ -662,7 +676,42 @@
     });
 
     addEventListener('resize', () => { if ($('#palavra').children.length) tamanhoTiles($('#palavra').children.length); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && E.emJogo && !E.conectado) conectar(); });
+    // voltou para a aba/app: confere se a conexão ainda vive e reconecta sozinho se não
+    const aoVoltar = () => {
+      if (document.hidden || !E.emJogo || E.saindo) return;
+      if (!E.conectado) { conectar(); return; }
+      const t = Date.now();
+      enviar({ t: 'ping', c: t });
+      setTimeout(() => {
+        if (E.ultimoPong < t && conn) { const c = conn; conn = null; try { c.close(); } catch {} perdeu(); }
+      }, 3000);
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    addEventListener('pageshow', (ev) => { if (ev.persisted) aoVoltar(); });
+    addEventListener('online', aoVoltar);
+
+    // som e voz só funcionam depois de um toque (regra dos navegadores de celular)
+    const destravar = () => { Som.iniciar(); Voz.destravar(); };
+    document.addEventListener('pointerdown', destravar, { once: true });
+    document.addEventListener('keydown', destravar, { once: true });
+
+    // tocar no "?" do topo: sair para trocar nome ou bichinho
+    $('#btn-voltar').onclick = () => {
+      Som.iniciar(); Voz.destravar();
+      E.saindo = false;
+      $('#ov-recon').classList.remove('parado');
+      $('#recon-txt').textContent = 'Reconectando ao servidor…';
+      conn = null; abrindo = false;
+      conectar();
+    };
+
+    $('#btn-sair').onclick = () => {
+      if (!confirm('Sair do jogo para trocar nome ou bichinho? Seus pontos continuam guardados enquanto a partida durar.')) return;
+      E.saindo = true;
+      guardar(CHAVE_AUTO, '0');
+      try { conn && conn.close(); } catch {}
+      location.reload();
+    };
   }
 
   montarLogo();
@@ -670,5 +719,12 @@
   letrasFundo();
   ligarControles();
   requestAnimationFrame(loopTimer);
-  if (!$('#in-nome').value) $('#in-nome').focus();
+  // Já jogou antes neste aparelho: entra direto, sem passar pela tela inicial
+  if ($('#in-nome').value && ler(CHAVE_AUTO) === '1') {
+    E.nome = $('#in-nome').value.trim().slice(0, 16);
+    E.querEntrar = true;
+    $('#btn-entrar').disabled = true;
+    conectar();
+    status(`🔄 Voltando ao jogo como ${E.nome}…`, 'ok');
+  } else if (!$('#in-nome').value) $('#in-nome').focus();
 })();

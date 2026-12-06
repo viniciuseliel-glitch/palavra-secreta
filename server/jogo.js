@@ -13,7 +13,10 @@ export const CONFIG = {
   inicioMs: 3500,       // contagem antes da primeira rodada
   salaVaziaMs: 30 * 60 * 1000, // a sessão (ranking) vive 30 min sem ninguém
 };
+CONFIG.inativoMs = 3 * 60 * 1000; // quem não chuta nem reage nesse tempo é desconectado
+CONFIG.avisoInativoMs = 30000;     // aviso antes de desconectar
 if (process.env.RODADAS) CONFIG.rodadasPorPartida = Number(process.env.RODADAS); // só para testes
+if (process.env.INATIVO_S) CONFIG.inativoMs = Number(process.env.INATIVO_S) * 1000; // só para testes
 
 export const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
 const limpaTexto = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -83,6 +86,7 @@ export class Sala {
     }
     p.cliente = cliente;
     cliente.jogador = p;
+    p.ultimaAcao = Date.now(); p.avisado = false;
     this.vaziaDesde = 0;
 
     cliente.enviar({ t: 'bemvindo', voce: p.id, sala: this.nome, config: { rodadasPorPartida: CONFIG.rodadasPorPartida, dicaMs: CONFIG.dicaMs, corridaMs: CONFIG.corridaMs }, jogadores: this.lista(), estado: this.estadoPara(p) });
@@ -141,6 +145,7 @@ export class Sala {
   receber(cliente, msg) {
     const p = cliente.jogador;
     if (!p || p.cliente !== cliente) return;
+    if (msg.t === 'chute' || msg.t === 'reacao') { p.ultimaAcao = Date.now(); p.avisado = false; }
     if (msg.t === 'chute') this.chute(p, msg.texto);
     else if (msg.t === 'reacao') this.reacao(p, msg.e);
   }
@@ -228,6 +233,7 @@ export class Sala {
     this.rodada = { n: this.n, palavra: w.p, normal: norm(w.p), categoria: w.c, emoji: this.banco.categorias[w.c] || '❓', letras: letrasIdx.length, reveladas: new Set(), ordemDicas: embaralhar(letrasIdx), proximaDica: agora + CONFIG.primeiraDicaMs, inicio: agora, fim: null, acertos: [] };
     this.fase = 'jogando';
     if (process.env.DEBUG) console.log(`[${this.nome}] rodada ${this.n}: ${w.p}`);
+    this.enviarLista(); // limpa os ✓ de "acertou" da rodada anterior
     for (const p of this.jogadores.values()) if (p.cliente) p.cliente.enviar({ t: 'rodada', ...this.estadoPara(p).rodada, partida: Math.ceil(this.n / CONFIG.rodadasPorPartida), daPartida: ((this.n - 1) % CONFIG.rodadasPorPartida) + 1 });
   }
 
@@ -259,8 +265,36 @@ export class Sala {
     this.transmitir({ t: 'podio', top: lista.slice(0, 3), partida: this.n / CONFIG.rodadasPorPartida, proxima: CONFIG.podioMs });
   }
 
+  // Depois do pódio: pontos zeram para a nova partida; quem está offline sai da lista
+  novaPartida() {
+    for (const [token, p] of this.jogadores) {
+      if (!p.cliente) { this.jogadores.delete(token); continue; }
+      p.pontos = 0; p.acertos = 0; p.sequencia = 0; p.melhor = null;
+    }
+    this.transmitir({ t: 'sistema', texto: '🆕 Nova partida! Os pontos foram zerados.', tipo: 'partida' });
+    this.enviarLista();
+  }
+
+  // desconecta quem está parado (não chuta nem reage)
+  verificarInativos(agora) {
+    for (const p of this.jogadores.values()) {
+      if (!p.cliente) continue;
+      const parado = agora - p.ultimaAcao;
+      if (parado >= CONFIG.inativoMs) {
+        const c = p.cliente;
+        c.enviar({ t: 'inativo' });
+        setTimeout(() => c.fechar(), 300);
+        this.sair(c);
+      } else if (!p.avisado && parado >= CONFIG.inativoMs - CONFIG.avisoInativoMs) {
+        p.avisado = true;
+        p.cliente.enviar({ t: 'avisoInativo', resta: CONFIG.inativoMs - parado });
+      }
+    }
+  }
+
   tick() {
     const agora = Date.now();
+    if (this.fase !== 'parada' && agora - (this.ultimaVerificacao || 0) > 1000) { this.ultimaVerificacao = agora; this.verificarInativos(agora); }
     if (this.fase === 'parada') {
       if (this.vaziaDesde && agora - this.vaziaDesde > CONFIG.salaVaziaMs) { this.destruir(); this.aoEsvaziar(this); }
       return;
@@ -276,6 +310,6 @@ export class Sala {
       if (this.podioPendente) { this.podioPendente = false; return this.podio(); }
       return this.novaRodada();
     }
-    if (this.fase === 'podio' && agora >= this.proximoEm) this.novaRodada();
+    if (this.fase === 'podio' && agora >= this.proximoEm) { this.novaPartida(); this.novaRodada(); }
   }
 }
