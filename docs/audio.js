@@ -139,3 +139,37 @@ const Som = (() => {
     abafarMusica(on) { if (ctx && musicaOn) musGanho.gain.setTargetAtTime(on ? 0.05 : 0.16, ctx.currentTime, 0.2); },
   };
 })();
+
+// Voz: lê em voz alta os chutes (síntese de fala do próprio aparelho, pt-BR)
+const Voz = (() => {
+  const ss = window.speechSynthesis;
+  let on = (() => { try { const v = localStorage.getItem('ps_voz'); return v == null ? true : v === '1'; } catch { return true; } })();
+  let voz = null;
+  function escolher() {
+    if (!ss) return;
+    const vs = ss.getVoices();
+    const pt = vs.filter((v) => /^pt[-_]BR/i.test(v.lang));
+    voz = pt.find((v) => /google|francisca|thalita|luciana|natural/i.test(v.name)) || pt[0] || vs.find((v) => /^pt/i.test(v.lang)) || null;
+  }
+  if (ss) { escolher(); ss.addEventListener?.('voiceschanged', escolher); }
+  function falar(texto, { rapido = false, prioridade = false } = {}) {
+    if (!ss || !on || !texto) return;
+    if (prioridade) ss.cancel();
+    // não deixa acumular fila quando muita gente chuta ao mesmo tempo
+    else if (ss.pending) return;
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = 'pt-BR'; if (voz) u.voice = voz;
+    u.rate = rapido ? 1.15 : 1.05; u.pitch = 1.05; u.volume = 1;
+    u.onstart = () => Som.abafarMusica(true);
+    u.onend = u.onerror = () => { if (!ss.speaking && !ss.pending) Som.abafarMusica(false); };
+    ss.speak(u);
+  }
+  return {
+    disponivel: !!ss,
+    get ligada() { return on; },
+    // no iOS a fala só funciona depois de um toque: chamar no clique de "Jogar"
+    destravar() { if (ss) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; ss.speak(u); } catch {} } },
+    alternar() { on = !on; try { localStorage.setItem('ps_voz', on ? '1' : '0'); } catch {} if (!on && ss) ss.cancel(); return on; },
+    falar,
+  };
+})();

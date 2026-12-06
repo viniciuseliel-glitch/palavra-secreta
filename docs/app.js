@@ -315,6 +315,7 @@
 
   function chuteRecebido(m) {
     addFeed('chute', m.id, m.texto);
+    Voz.falar(m.texto, { rapido: true }); // só a palavra, sem o nome
     if (m.id === E.eu) {
       Som.tocar('erro');
       const p = $('#palco'); p.classList.remove('treme'); void p.offsetWidth; p.classList.add('treme');
@@ -371,6 +372,7 @@
 
   function outroAcertou(m) {
     Som.tocar('outroAcertou');
+    Voz.falar('Acertou!', { prioridade: true });
     addFeed('acerto', m.id, `acertou${m.ordem === 0 ? ' primeiro! 🥇' : '!'} +${m.pts}`);
     toast(`🎉 ${m.avatar} ${m.nome} acertou! +${m.pts}`, 'bom');
     setTimeout(() => {
@@ -535,7 +537,10 @@
     const p = E.mapa.get(id);
     const b = document.createElement('span');
     b.className = 'bolha ' + tipo + (id === E.eu ? ' meu' : '');
-    b.textContent = `${p ? p.avatar : '❔'} ${tipo === 'acerto' ? (id === E.eu ? 'Você acertou!' : (p ? p.nome : '') + ' acertou!') : texto}`;
+    const nome = id === E.eu ? 'Você' : (p ? p.nome : '???');
+    const q = document.createElement('b'); q.textContent = `${p ? p.avatar : '❔'} ${nome}${tipo === 'acerto' ? '' : ':'}`;
+    const t = document.createElement('span'); t.textContent = tipo === 'acerto' ? ' acertou! 🎉' : ' ' + texto;
+    b.append(q, t);
     box.appendChild(b);
     while (box.children.length > 4) box.firstChild.remove();
     setTimeout(() => { b.classList.add('sai'); setTimeout(() => b.remove(), 400); }, 3600);
@@ -594,6 +599,7 @@
       if (!E.nome) { $('#in-nome').focus(); return; }
       guardar('ps_nome', E.nome);
       E.querEntrar = true;
+      Voz.destravar();
       $('#btn-entrar').disabled = true;
       Som.tocar('clique');
       conectar();
@@ -624,6 +630,12 @@
     bs.onclick = () => { Som.iniciar(); Som.alternarEfeitos(); refl(); Som.tocar('clique'); };
     bm.onclick = () => { Som.iniciar(); Som.alternarMusica(); refl(); };
     refl();
+
+    const bv = $('#btn-voz');
+    if (!Voz.disponivel) bv.style.display = 'none';
+    const reflVoz = () => { bv.textContent = Voz.ligada ? '🗣️' : '🤐'; bv.classList.toggle('desligado', !Voz.ligada); bv.title = Voz.ligada ? 'Voz dos chutes: ligada' : 'Voz dos chutes: desligada'; };
+    bv.onclick = () => { const on = Voz.alternar(); reflVoz(); if (on) Voz.falar('Voz ligada', { prioridade: true }); };
+    reflVoz();
 
     const bt = $('#btn-tela');
     const podeTela = document.fullscreenEnabled || document.webkitFullscreenEnabled;

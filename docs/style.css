@@ -320,7 +320,10 @@ button { cursor: pointer; }
 @keyframes ptsVoa { 0% { transform: translate(-50%, 0) scale(.5); opacity: 0; } 20% { transform: translate(-50%, -14px) scale(1.2); opacity: 1; } 100% { transform: translate(-50%, -70px) scale(1); opacity: 0; } }
 
 .bolhas { width: 100%; min-height: 32px; display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-end; gap: 6px; margin: -6px 0 -8px; }
-.bolha { max-width: 46%; padding: 5px 11px; border-radius: 99px; background: rgba(255, 255, 255, .1); border: 1px solid var(--borda); font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; animation: bolhaIn .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.bolha { max-width: 92%; padding: 5px 11px; border-radius: 99px; background: rgba(255, 255, 255, .1); border: 1px solid var(--borda); font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; animation: bolhaIn .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.bolha b { font-weight: 900; text-transform: none; color: var(--amarelo); }
+.bolha.meu b { color: #ff9fd0; }
+.bolha.acerto b { color: #fff; }
 .bolha.meu { background: rgba(255, 79, 163, .2); border-color: rgba(255, 79, 163, .45); }
 .bolha.acerto { background: linear-gradient(90deg, #ffb321, #ff7a59); border: 0; text-transform: none; }
 .bolha.secreto, .bolha.chat { text-transform: none; background: rgba(63, 242, 141, .14); border-style: dashed; }
@@ -360,6 +363,12 @@ button { cursor: pointer; }
   .lateral { min-height: 300px; }
 }
 @media (max-width: 560px) {
+  .topo { padding: 10px 10px; gap: 6px; }
+  .marca-q { width: 32px; height: 32px; font-size: 19px; border-radius: 10px; }
+  .info-sala { min-width: 0; overflow: hidden; gap: 5px; }
+  .pill { padding: 0 8px; gap: 5px; }
+  .acoes { gap: 4px; flex: none; }
+  .btn-icone { width: 32px; height: 32px; font-size: 15px; border-radius: 10px; }
   .chip-categoria { padding: 6px 12px 6px 6px; gap: 9px; border-radius: 15px; }
   .cat-emoji { width: 38px; height: 38px; font-size: 21px; border-radius: 11px; }
   .chip-categoria b { font-size: 16px; }
