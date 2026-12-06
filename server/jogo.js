@@ -2,8 +2,11 @@
 import crypto from 'node:crypto';
 
 export const CONFIG = {
-  rodadaMs: 80000,      // duração de cada rodada
-  primeiraDicaMs: 10000, // primeira letra aparece depois disso
+  // A rodada não tem tempo limite: as letras vão aparecendo até alguém acertar.
+  primeiraDicaMs: 9000, // primeira letra aparece depois disso
+  dicaMs: 8000,         // depois, uma letra nova a cada X ms (para quando falta 1 letra)
+  corridaMs: 15000,     // depois do 1º acerto, os outros têm esse tempo para acertar também
+  bonusTempoMs: 90000,  // bônus de rapidez vai de 50 a 0 nesse tempo
   intervaloMs: 6500,    // pausa mostrando a resposta
   podioMs: 11000,       // pódio a cada N rodadas
   rodadasPorPartida: 10,
@@ -82,7 +85,7 @@ export class Sala {
     cliente.jogador = p;
     this.vaziaDesde = 0;
 
-    cliente.enviar({ t: 'bemvindo', voce: p.id, sala: this.nome, config: { rodadasPorPartida: CONFIG.rodadasPorPartida, rodadaMs: CONFIG.rodadaMs }, jogadores: this.lista(), estado: this.estadoPara(p) });
+    cliente.enviar({ t: 'bemvindo', voce: p.id, sala: this.nome, config: { rodadasPorPartida: CONFIG.rodadasPorPartida, dicaMs: CONFIG.dicaMs, corridaMs: CONFIG.corridaMs }, jogadores: this.lista(), estado: this.estadoPara(p) });
     this.transmitir({ t: 'sistema', texto: `${p.avatar} ${p.nome} ${voltou ? 'voltou' : 'entrou'} na sala`, tipo: 'entrou' }, cliente);
     this.enviarLista();
     if (this.fase === 'parada') { this.fase = 'inicio'; this.proximoEm = Date.now() + CONFIG.inicioMs; this.transmitir({ t: 'inicio', em: CONFIG.inicioMs }); }
@@ -115,10 +118,23 @@ export class Sala {
     if (this.fase === 'jogando' && this.rodada) {
       const r = this.rodada;
       const acertou = p.acertouRodada === r.n;
-      return { ...base, rodada: { n: r.n, categoria: r.categoria, emoji: r.emoji, mascara: this.mascara(), tamanho: r.letras, resta: Math.max(0, r.fim - agora), duracao: CONFIG.rodadaMs, acertou, palavra: acertou ? r.palavra : null } };
+      return { ...base, rodada: { n: r.n, categoria: r.categoria, emoji: r.emoji, mascara: this.mascara(), tamanho: r.letras, ...this.relogio(agora), acertou, palavra: acertou ? r.palavra : null } };
     }
     if ((this.fase === 'intervalo' || this.fase === 'podio') && this.ultima) return { ...base, ultima: this.ultima };
     return base;
+  }
+
+  // tempo até a próxima letra (ou até o fim da corrida, depois do 1º acerto)
+  relogio(agora = Date.now()) {
+    const r = this.rodada;
+    if (r.fim) return { modo: 'corrida', resta: Math.max(0, r.fim - agora), janela: CONFIG.corridaMs };
+    if (this.escondidas() <= 1) return { modo: 'espera', resta: 0, janela: 0 };
+    return { modo: 'dica', resta: Math.max(0, r.proximaDica - agora), janela: r.n && r.reveladas.size ? CONFIG.dicaMs : CONFIG.primeiraDicaMs };
+  }
+
+  escondidas() {
+    const r = this.rodada;
+    return r.letras - [...r.reveladas].filter((i) => /[a-zà-ÿç]/i.test(r.palavra[i])).length;
   }
 
   // ---------- mensagens do cliente ----------
@@ -164,9 +180,8 @@ export class Sala {
 
   acerto(p, agora) {
     const r = this.rodada;
-    const escondidas = r.letras - [...r.reveladas].filter((i) => /[a-zà-ÿç]/i.test(r.palavra[i])).length;
-    const base = Math.round(40 + 160 * (escondidas / r.letras));
-    const tempo = Math.round(50 * Math.max(0, r.fim - agora) / CONFIG.rodadaMs);
+    const base = Math.round(40 + 160 * (this.escondidas() / r.letras));
+    const tempo = Math.round(50 * Math.max(0, 1 - (agora - r.inicio) / CONFIG.bonusTempoMs));
     const ordem = r.acertos.length;
     const bonusOrdem = [60, 30, 15][ordem] || 0;
     const bonusSeq = Math.min(p.sequencia, 5) * 10;
@@ -180,6 +195,11 @@ export class Sala {
     r.acertos.push({ id: p.id, nome: p.nome, avatar: p.avatar, pts, ms, ordem });
     p.cliente.enviar({ t: 'acertei', palavra: r.palavra, pts, detalhe: { base, tempo, ordem: bonusOrdem, sequencia: bonusSeq }, ordem, sequencia: p.sequencia, ms });
     this.transmitir({ t: 'acerto', id: p.id, nome: p.nome, avatar: p.avatar, pts, ordem, sequencia: p.sequencia, ms }, p.cliente);
+    if (ordem === 0) {
+      // 1º acerto: param as dicas e começa a corrida final para os outros
+      r.fim = agora + CONFIG.corridaMs;
+      this.transmitir({ t: 'corrida', id: p.id, nome: p.nome, avatar: p.avatar, ...this.relogio(agora) });
+    }
     this.enviarLista();
     this.verificarTodosAcertaram();
   }
@@ -188,7 +208,7 @@ export class Sala {
     const r = this.rodada;
     if (this.fase !== 'jogando' || !r || r.encerrando) return;
     const on = this.online();
-    if (on.length && on.every((q) => q.acertouRodada === r.n)) {
+    if (on.length && r.fim && on.every((q) => q.acertouRodada === r.n)) {
       r.encerrando = true;
       r.fim = Math.min(r.fim, Date.now() + 1800);
     }
@@ -205,10 +225,7 @@ export class Sala {
     const agora = Date.now();
     this.n += 1;
     const letrasIdx = [...w.p].map((ch, i) => (/[a-zà-ÿç]/i.test(ch) ? i : -1)).filter((i) => i >= 0);
-    const totalDicas = Math.max(1, Math.min(letrasIdx.length - 2, Math.round(letrasIdx.length * 0.6)));
-    const janela = CONFIG.rodadaMs - CONFIG.primeiraDicaMs - 8000;
-    const dicas = Array.from({ length: totalDicas }, (_, i) => agora + CONFIG.primeiraDicaMs + Math.round((janela * i) / Math.max(1, totalDicas - 1 || 1)));
-    this.rodada = { n: this.n, palavra: w.p, normal: norm(w.p), categoria: w.c, emoji: this.banco.categorias[w.c] || '❓', letras: letrasIdx.length, reveladas: new Set(), ordemDicas: embaralhar(letrasIdx), dicas, inicio: agora, fim: agora + CONFIG.rodadaMs, acertos: [] };
+    this.rodada = { n: this.n, palavra: w.p, normal: norm(w.p), categoria: w.c, emoji: this.banco.categorias[w.c] || '❓', letras: letrasIdx.length, reveladas: new Set(), ordemDicas: embaralhar(letrasIdx), proximaDica: agora + CONFIG.primeiraDicaMs, inicio: agora, fim: null, acertos: [] };
     this.fase = 'jogando';
     if (process.env.DEBUG) console.log(`[${this.nome}] rodada ${this.n}: ${w.p}`);
     for (const p of this.jogadores.values()) if (p.cliente) p.cliente.enviar({ t: 'rodada', ...this.estadoPara(p).rodada, partida: Math.ceil(this.n / CONFIG.rodadasPorPartida), daPartida: ((this.n - 1) % CONFIG.rodadasPorPartida) + 1 });
@@ -219,7 +236,8 @@ export class Sala {
     const i = r.ordemDicas.find((k) => !r.reveladas.has(k));
     if (i == null) return;
     r.reveladas.add(i);
-    this.transmitir({ t: 'dica', i, letra: r.palavra[i].toUpperCase(), mascara: this.mascara(), restam: r.dicas.length });
+    r.proximaDica = Date.now() + CONFIG.dicaMs;
+    this.transmitir({ t: 'dica', i, letra: r.palavra[i].toUpperCase(), mascara: this.mascara(), ...this.relogio() });
   }
 
   fimRodada() {
@@ -250,8 +268,8 @@ export class Sala {
     if (this.fase === 'inicio' && agora >= this.proximoEm) return this.novaRodada();
     if (this.fase === 'jogando') {
       const r = this.rodada;
-      while (r.dicas.length && agora >= r.dicas[0] && !r.encerrando) { r.dicas.shift(); this.revelar(); }
-      if (agora >= r.fim) this.fimRodada();
+      if (!r.fim && agora >= r.proximaDica && this.escondidas() > 1) this.revelar();
+      if (r.fim && agora >= r.fim) this.fimRodada();
       return;
     }
     if (this.fase === 'intervalo' && agora >= this.proximoEm) {

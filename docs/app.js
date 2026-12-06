@@ -15,7 +15,7 @@
   // ---------------- estado ----------------
   const E = {
     eu: null, nome: '', avatar: ler('ps_avatar') || AVATARES[(Math.random() * AVATARES.length) | 0],
-    jogadores: [], mapa: new Map(), rodada: null, fimLocal: 0, duracao: 80000, acertei: false,
+    jogadores: [], mapa: new Map(), rodada: null, alvo: 0, janela: 0, modo: 'dica', acertei: false,
     ultimoSeg: -1, conectado: false, emJogo: false, rodadasPorPartida: 10, abaAtiva: 'ranking', naoLidas: 0,
   };
 
@@ -150,6 +150,7 @@
       case 'quase': return quase();
       case 'acertei': return acertei(m);
       case 'acerto': return outroAcertou(m);
+      case 'corrida': return corrida(m);
       case 'chat': return addFeed(m.secreto ? 'secreto' : 'chat', m.id, m.texto);
       case 'aviso': return toast(m.texto);
       case 'sistema':
@@ -165,7 +166,7 @@
   }
 
   function bemvindo(m) {
-    E.eu = m.voce; E.rodadasPorPartida = m.config.rodadasPorPartida; E.duracao = m.config.rodadaMs;
+    E.eu = m.voce; E.rodadasPorPartida = m.config.rodadasPorPartida;
     $('#ov-recon').classList.remove('on');
     const primeira = !E.emJogo;
     E.emJogo = true; E.querEntrar = false;
@@ -271,7 +272,7 @@
     $('#ov-contagem').classList.remove('on');
     Som.abafarMusica(false);
     E.rodada = r; E.acertei = !!r.acertou; E.ultimoSeg = -1;
-    E.fimLocal = performance.now() + r.resta; E.duracao = r.duracao || E.duracao;
+    setRelogio(r);
     E.totalDicas = r.mascara.filter((x) => x && x !== '-').length;
     $('#lbl-rodada').textContent = `${r.daPartida || 1}/${E.rodadasPorPartida}`;
     $('#bolhas').textContent = '';
@@ -279,7 +280,6 @@
     $('#cat-emoji').textContent = r.emoji;
     const chip = $('#chip-cat'); chip.classList.remove('novo'); void chip.offsetWidth; chip.classList.add('novo');
     montarPalavra(r.mascara);
-    $('#txt-tamanho').textContent = `${r.tamanho} letras · dicas aparecem com o tempo`;
     if (r.acertou && r.palavra) marcarAcertoTiles(r.palavra, false);
     modoInput();
     if (!silencioso) {
@@ -302,6 +302,7 @@
     const r = tile.getBoundingClientRect();
     setTimeout(() => FX.brilhos(r.left + r.width / 2, r.top + r.height / 2, 18), 250);
     E.totalDicas = (E.totalDicas || 0) + 1;
+    setRelogio(m);
     if (!E.acertei) addFeed('dica', null, `💡 Dica: apareceu a letra “${m.letra}”`);
   }
 
@@ -393,8 +394,9 @@
 
   function fimRodada(m) {
     E.rodada = null;
-    E.fimLocal = 0;
+    E.modo = 'fim';
     $('#timer-num').textContent = '0';
+    $('#txt-tamanho').textContent = 'Fim da rodada!';
     $('#timer').classList.remove('urgente');
     mostrarPalavraFinal(m.palavra);
     const ninguem = !m.acertos.length;
@@ -446,27 +448,62 @@
     if (m.top[0] && m.top[0].id === E.eu) setTimeout(() => toast('👑 Você é o campeão da partida!', 'bom'), 1000);
   }
 
-  // ---------------- timer ----------------
+  // ---------------- relógio ----------------
   const CIRC = 2 * Math.PI * 28;
+  function setRelogio(m) {
+    E.modo = m.modo || 'dica';
+    E.alvo = performance.now() + (m.resta || 0);
+    E.janela = m.janela || 0;
+    E.ultimoSeg = -1;
+  }
+
+  function corrida(m) {
+    setRelogio(m);
+    E.quemAcertou = m.id === E.eu ? 'Você' : m.nome;
+    if (m.id !== E.eu && !E.acertei) {
+      toast(`⚡ ${m.avatar} ${m.nome} acertou! Corra, ${Math.round(m.resta / 1000)}s para chutar!`, 'quase');
+      Som.tocar('quase');
+    }
+  }
+
   function loopTimer() {
     requestAnimationFrame(loopTimer);
-    if (!E.rodada || !E.fimLocal) { $('#timer-arco').style.strokeDashoffset = CIRC; return; }
-    const resta = Math.max(0, E.fimLocal - performance.now());
-    const frac = resta / E.duracao;
-    $('#timer-arco').style.strokeDashoffset = CIRC * (1 - frac);
+    const tm = $('#timer'), arco = $('#timer-arco');
+    if (!E.rodada) { arco.style.strokeDashoffset = CIRC; tm.classList.remove('urgente'); return; }
+    const tot = E.rodada.tamanho || 1;
+    $('#barra-dica').style.width = Math.min(100, (E.totalDicas / tot) * 100) + '%';
+    const resta = Math.max(0, E.alvo - performance.now());
+    const frac = E.janela ? Math.min(1, resta / E.janela) : 0;
     const seg = Math.ceil(resta / 1000);
-    const tm = $('#timer');
-    tm.style.setProperty('--cor', frac > 0.5 ? 'var(--verde)' : frac > 0.2 ? 'var(--amarelo)' : 'var(--vermelho)');
+    const letras = `${E.rodada.tamanho} letras`;
+    if (E.modo === 'espera') {
+      arco.style.strokeDashoffset = 0;
+      tm.style.setProperty('--cor', 'var(--roxo)');
+      if (E.ultimoSeg !== 'espera') {
+        E.ultimoSeg = 'espera'; $('#timer-num').textContent = '?'; tm.classList.remove('urgente');
+        $('#txt-tamanho').textContent = E.acertei ? '✅ Você acertou! Esperando os outros…' : `${letras} · 🧩 Só falta uma letra! Chuta!`;
+      }
+      return;
+    }
+    if (E.modo === 'dica') {
+      // o anel vai enchendo até a próxima letra aparecer
+      arco.style.strokeDashoffset = CIRC * frac;
+      tm.style.setProperty('--cor', 'var(--ciano)');
+    } else {
+      // corrida final depois do 1º acerto: o anel esvazia
+      arco.style.strokeDashoffset = CIRC * (1 - frac);
+      tm.style.setProperty('--cor', frac > 0.5 ? 'var(--amarelo)' : 'var(--vermelho)');
+    }
     if (seg !== E.ultimoSeg) {
       E.ultimoSeg = seg;
       $('#timer-num').textContent = seg;
-      const urgente = seg <= 10 && seg > 0;
+      const urgente = E.modo === 'corrida' && seg <= 10 && seg > 0;
       tm.classList.toggle('urgente', urgente);
       if (urgente && !E.acertei) Som.tocar('tique', seg <= 5);
+      $('#txt-tamanho').textContent = E.modo === 'dica'
+        ? `${letras} · 💡 nova letra em ${seg}s`
+        : E.acertei ? `✅ Você acertou! Fim da rodada em ${seg}s` : `⚡ ${E.quemAcertou || 'Alguém'} acertou! Corra: ${seg}s`;
     }
-    // barra "letras reveladas"
-    const tot = E.rodada.tamanho || 1;
-    $('#barra-dica').style.width = Math.min(100, (E.totalDicas / tot) * 100) + '%';
   }
 
   // ---------------- feed / toasts / reações ----------------
