@@ -1,0 +1,19 @@
+{
+  "name": "Palavra Secreta",
+  "short_name": "Palavra Secreta",
+  "description": "Adivinhe a palavra secreta antes de todo mundo! As letras vão aparecendo com o tempo.",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a0d3d",
+  "theme_color": "#1a0d3d",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

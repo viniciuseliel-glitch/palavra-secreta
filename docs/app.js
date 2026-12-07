@@ -714,10 +714,64 @@
     };
   }
 
+  // ---------- instalar como app (PWA) ----------
+  function ligarInstalacao() {
+    const instalado = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const celular = ios || /Android/i.test(ua) || matchMedia('(pointer: coarse)').matches;
+    const bLobby = $('#btn-instalar'), bTopo = $('#btn-instalar-topo');
+    let pedido = null;
+    const mostrar = (on) => { bLobby.hidden = !on; bTopo.hidden = !on; };
+    if (instalado()) { mostrar(false); return; }
+
+    addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); pedido = ev; mostrar(true); });
+    addEventListener('appinstalled', () => { pedido = null; mostrar(false); toast('📲 App instalado! Procure o ícone na tela inicial.', 'bom'); Som.tocar('entrar'); });
+    // iPhone/iPad nunca avisam que dá para instalar: mostra o botão com o passo a passo.
+    // Outros celulares: se o navegador não avisar em alguns segundos, mostra com as instruções do menu.
+    if (ios) mostrar(true);
+    else if (celular) setTimeout(() => { if (!instalado()) mostrar(true); }, 2500);
+
+    const passos = (lista) => {
+      $('#inst-passos').innerHTML = lista.map((t) => `<li><span>${t}</span></li>`).join('');
+      $('#ov-instalar').classList.add('on');
+    };
+    const instalar = async () => {
+      Som.iniciar(); Som.tocar('clique');
+      if (pedido) {
+        const ev = pedido; pedido = null;
+        try { ev.prompt(); await ev.userChoice; } catch {}
+        return;
+      }
+      if (ios) {
+        const safari = !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+        passos([
+          safari ? 'Toque no botão <b>Compartilhar</b> <svg class="ico-ios" viewBox="0 0 24 24" width="18" height="18" aria-label="ícone compartilhar"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> na barra do Safari' : 'Toque no botão <b>Compartilhar</b> <svg class="ico-ios" viewBox="0 0 24 24" width="18" height="18" aria-label="ícone compartilhar"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> do navegador (ou abra este site no <b>Safari</b>)',
+          'Role e escolha <b>Adicionar à Tela de Início</b> ➕',
+          'Toque em <b>Adicionar</b>: o ícone aparece junto dos seus apps',
+        ]);
+        return;
+      }
+      passos([
+        'Abra o <b>menu do navegador</b> (⋮ ou ☰, no canto da tela)',
+        'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>',
+        'Confirme: o ícone aparece junto dos seus apps',
+      ]);
+    };
+    bLobby.onclick = instalar;
+    bTopo.onclick = instalar;
+    $('#btn-inst-ok').onclick = () => $('#ov-instalar').classList.remove('on');
+    $('#ov-instalar').onclick = (ev) => { if (ev.target.id === 'ov-instalar') ev.currentTarget.classList.remove('on'); };
+  }
+
   montarLogo();
   montarAvatares();
   letrasFundo();
   ligarControles();
+  ligarInstalacao();
   requestAnimationFrame(loopTimer);
   // Já jogou antes neste aparelho: entra direto, sem passar pela tela inicial
   if ($('#in-nome').value && ler(CHAVE_AUTO) === '1') {

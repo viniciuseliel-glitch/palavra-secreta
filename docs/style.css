@@ -111,6 +111,33 @@ button { cursor: pointer; }
 .status-con { min-height: 22px; margin-top: 14px; text-align: center; font-weight: 700; font-size: 14px; color: var(--suave); }
 .status-con.erro { color: #ff9fb2; }
 .status-con.ok { color: var(--verde); }
+.btn-instalar {
+  width: 100%; margin-top: 12px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; text-align: left;
+  border-radius: 16px; border: 1.5px dashed rgba(41, 216, 255, .55); background: rgba(41, 216, 255, .08); color: inherit;
+  transition: transform .15s, background .15s;
+}
+.btn-instalar[hidden] { display: none; }
+.btn-instalar:hover { background: rgba(41, 216, 255, .14); transform: translateY(-1px); }
+.btn-instalar:active { transform: scale(.98); }
+.btn-instalar .ic { font-size: 28px; line-height: 1; }
+.btn-instalar b { display: block; font-family: var(--fonte-titulo); font-size: 18px; font-weight: 700; color: var(--ciano); }
+.btn-instalar small { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--suave); }
+.btn-icone[hidden] { display: none; }
+.cartao-instalar {
+  width: min(400px, 100%); padding: 26px 22px 20px; border-radius: 24px; text-align: center;
+  background: linear-gradient(180deg, #2f1a6b, #1d0f45); border: 1px solid var(--borda); box-shadow: var(--sombra);
+  transform: translateY(20px) scale(.96); transition: transform .3s cubic-bezier(.2, 1.4, .4, 1);
+}
+.instalar { background: rgba(10, 4, 30, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 70; }
+.overlay.on .cartao-instalar { transform: none; }
+.cartao-instalar img { border-radius: 18px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+.cartao-instalar h2 { margin: 12px 0 14px; font-family: var(--fonte-titulo); font-size: 22px; }
+.cartao-instalar ol { margin: 0 0 18px; padding: 0; list-style: none; counter-reset: p; display: grid; gap: 10px; text-align: left; }
+.cartao-instalar li { counter-increment: p; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .06); font-size: 15px; line-height: 1.35; color: var(--suave); }
+.cartao-instalar li b { color: #fff; }
+.cartao-instalar li::before { content: counter(p); flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--rosa); color: #fff; font-weight: 900; font-size: 14px; }
+.ico-ios { display: inline-block; vertical-align: -3px; color: var(--ciano); }
+
 .como-jogar { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
 .como-jogar li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .045); font-size: 14px; color: var(--suave); }
 .como-jogar b { font-size: 20px; }
@@ -365,6 +392,8 @@ button { cursor: pointer; }
   .area { flex: 1; }
   .lateral { min-height: 300px; }
 }
+/* celular: enquanto o botão de instalar aparece no topo, ele ocupa o lugar do de tela cheia */
+@media (max-width: 560px) { .acoes:has(#btn-instalar-topo:not([hidden])) #btn-tela { display: none; } }
 @media (max-width: 560px) {
   .topo { padding: 10px 10px; gap: 6px; }
   .marca-q { width: 32px; height: 32px; font-size: 19px; border-radius: 10px; }
