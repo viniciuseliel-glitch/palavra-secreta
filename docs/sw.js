@@ -1,29 +1,5 @@
-// Service worker do app instalado. Sempre busca a versão nova na rede primeiro
-// (o jogo precisa de internet de qualquer jeito); o cache só serve para abrir
-// a tela quando a rede falha.
-const CACHE = 'ps-v1';
-const BASE = ['./', 'index.html', 'style.css', 'app.js', 'audio.js', 'fx.js', 'config.js', 'manifest.webmanifest', 'icones/icone-192.png'];
-
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).catch(() => {}));
-  self.skipWaiting();
-});
-
+// O jogo mudou para https://viniciuseliel-glitch.github.io/jogos/ — este service worker só se desinstala e limpa o cache antigo.
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
-});
-
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== location.origin) return; // PeerJS, fontes etc. vão direto
-  e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) { const copia = res.clone(); caches.open(CACHE).then((c) => c.put(req, copia)); }
-        return res;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined)))
-  );
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).then(() => self.registration.unregister()).then(() => self.clients.matchAll()).then((cs) => cs.forEach((c) => c.navigate(c.url))));
 });

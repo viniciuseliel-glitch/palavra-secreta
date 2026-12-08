@@ -1,3 +1,5 @@
+> **Este jogo mudou:** agora faz parte do [Jogos ao Vivo](https://github.com/viniciuseliel-glitch/jogos) (site e servidor únicos). O site antigo só redireciona para https://viniciuseliel-glitch.github.io/jogos/palavra-secreta/
+
 # Palavra Secreta
 
 Jogo multiplayer de adivinhar a palavra secreta, feito para celular. As letras vão aparecendo até alguém acertar (a rodada não tem tempo limite); depois do 1º acerto os outros têm 15 s. Uma única partida para todo mundo, com ranking da sessão, pódio a cada 10 rodadas, confete, fogos, sons e música gerados no navegador.
